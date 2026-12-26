@@ -58,6 +58,10 @@ jobs:
             cp -R "$p" salida/
           done
           ls -la salida
+          # upload-artifact pierde los permisos de ejecución: en Mac los plugins viajan dentro de un zip.
+          if [ "$RUNNER_OS" = macOS ]; then
+            (cd salida && ditto -c -k . ../Gentio-Mac.zip) && rm -rf salida/* && mv Gentio-Mac.zip salida/
+          fi
 
       - name: Subir plugins
         uses: actions/upload-artifact@v4
