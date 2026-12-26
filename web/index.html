@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gentío</title>
+<meta name="claude:search" content="Gentío, antes Coro de clones: un efecto de voz que convierte una sola voz en una multitud. Trae 24 presets de coros, multitudes, producción y voces raras, armonías que siguen la tonalidad y controles que responden mientras suena. Se graba o se carga una voz y se descarga el resultado. También: vocal doubler, choir, crowd, harmonizer.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400..700&display=swap">
+<style>
+:root{color-scheme:light dark;--a:light-dark(#ffc4d3,#38101d);--b:light-dark(#ff7a3d,#421a08);--ink:light-dark(#2a0a14,#ffe3ea)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--b);color:var(--ink);font:16px/1.5 "Space Grotesk",Arial,sans-serif;overflow-x:clip}
+section{--bg:var(--a);background:var(--bg);padding:clamp(18px,2.6vw,34px) max(16px,4vw)}section.b{--bg:var(--b)}section>div{max-width:1180px;margin:auto}
+h1{font-size:clamp(38px,5vw,52px);line-height:1;margin:0;letter-spacing:-.03em}h2{font-size:21px;line-height:1.2;margin:0 0 8px}
+p{margin:6px 0 0;max-width:66ch}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+button,select,.file,input[type=text]{font:600 16px/1.2 "Space Grotesk",Arial,sans-serif;min-height:44px;padding:0 16px;border:2px solid var(--ink);border-radius:999px;background:none;color:var(--ink)}
+button,select,.file{cursor:pointer}select option{background:var(--a);color:var(--ink)}select{width:100%}
+.go,button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button.rec{background:#d4002a;border-color:#d4002a;color:#fff}button:disabled{opacity:.45;cursor:default}[hidden]{display:none!important}
+.file{position:relative;display:inline-flex;align-items:center}.file input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
+:focus-visible,.file:focus-within{outline:3px solid var(--ink);outline-offset:3px}
+canvas{display:block;width:100%;height:clamp(200px,34vh,340px);margin-top:10px}
+::placeholder{color:var(--ink);opacity:.75;font-weight:400}
+#pre{margin-top:14px;display:grid;gap:12px 28px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
+#pre div{display:flex;flex-wrap:wrap;gap:6px}#pre button{min-height:44px;padding:0 13px;font-size:15px}
+#ctl{display:grid;gap:26px 36px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
+#ctl label{display:grid;grid-template-columns:1fr auto;font-weight:600;margin-top:4px}#ctl label span{font-weight:400;font-variant-numeric:tabular-nums}#ctl select{grid-column:1/-1;margin:4px 0 6px}
+input[type=range]{grid-column:1/-1;width:100%;height:32px;margin:0;appearance:none;-webkit-appearance:none;background:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;background:var(--ink);border-radius:2px}input[type=range]::-moz-range-track{height:4px;background:var(--ink);border-radius:2px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:24px;height:24px;border-radius:50%;background:var(--ink);margin-top:-10px}input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radius:50%;background:var(--ink)}
+.msg{font-weight:600;min-height:1.5em}
+</style></head><body>
+<section><div>
+<h1>Gentío</h1><p>Una voz entra, sale una multitud. Cada círculo es un clon: más arriba está más lejos.</p>
+<canvas id="gente" role="img" aria-label="Clones ubicados según paneo y distancia"></canvas>
+<div class="row"><button class="go" id="play" disabled>Escuchar</button><button id="ab" aria-pressed="false">Solo la voz original</button><button id="rec">Grabar voz</button><span class="file">Cargar voz<input type="file" id="file" accept="audio/*" aria-label="Cargar voz"></span><button id="demo" hidden>Usar la demo</button><button id="save" hidden>Descargar WAV</button></div>
+<p class="msg" id="msg" role="status">Preparando el motor…</p>
+<div id="pre"></div>
+</div></section>
+<section class="b"><div>
+<div id="ctl"></div>
+<form class="row" id="mine"><input type="text" id="name" maxlength="30" placeholder="Nombre de tu preset" aria-label="Nombre de tu preset"><button>Guardar preset</button><button type="button" id="del" hidden>Borrar este preset</button></form>
+</div></section>
+<script src="datos.js"></script><script src="motor.js"></script><script src="extras.js"></script>
+<script>
+{
+const $ = i => document.getElementById(i), C = DATOS.controles, ix = Object.fromEntries(C.map((c, i) => [c[0], i])), calm = matchMedia('(prefers-reduced-motion: reduce)');
+const TON = ['Do', 'Do#', 'Re', 'Re#', 'Mi', 'Fa', 'Fa#', 'Sol', 'Sol#', 'La', 'La#', 'Si'], G = { 'La gente': ['clones', 'desafinacion', 'desorden', 'vibrato', 'variedad'], 'La garganta': ['garganta', 'grito', 'aire', 'eses'], 'Las notas': ['notas', 'tonica', 'escala'], 'El lugar': ['distancia', 'ancho', 'lugar', 'reverb', 'voz', 'salida'] };
+const OPC = { notas: DATOS.notas.map(n => n[0]), tonica: TON, escala: ['Mayor', 'Menor'] };
+const fmt = (i, v) => { const [id, , u] = C[i]; return id === 'garganta' ? v == 0 ? 'como la tuya' : v > 0 ? 'más chica ' + v : 'más grande ' + -v : id === 'lugar' || id === 'salida' ? (+v).toFixed(1) + ' ' + u : u ? v + ' ' + u : String(v); };
+const st = { p: C.map(c => c[6]), pre: 'Iglesia', mine: [] }, all = () => [...DATOS.presets, ...st.mine.map(m => ['Tuyos', m.n, m.v])];
+const keep = () => { try { localStorage.setItem('gentio-1', JSON.stringify(st)); } catch {} };
+let ctx, nodo, M, listo = false, on = false, solo = false, voz, demo = true, dl = null, rec = null, niv = new Float32Array(60), pos = 0, ton = -1, msgT;
+const say = t => $('msg').textContent = t;
+const bytes = Uint8Array.from(atob(MOTOR_WASM), c => c.charCodeAt(0)), mod = WebAssembly.compile(bytes), nada = () => 0;
+const inst = async () => { const m = (await WebAssembly.instantiate(await mod, { wasi_snapshot_preview1: { fd_close: nada, fd_seek: nada, fd_write: nada } })).exports; m._initialize(); return m; };
+const send = o => { if (nodo) nodo.port.postMessage(o); };
+
+// Si el navegador no deja usar el hilo de audio, el mismo motor corre en la página.
+async function conectar() {
+  try { if (!ctx.audioWorklet) throw 0; await ctx.audioWorklet.addModule('oficina.js'); nodo = new AudioWorkletNode(ctx, 'gentio', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { wasm: bytes } }); await new Promise((ok, no) => { nodo.onprocessorerror = no; setTimeout(ok, 60); }); nodo.port.onmessage = e => { ({ niv, pos } = e.data); clave(e.data.ton); }; }
+  catch {
+    const m = await inst(), s = ctx.createScriptProcessor(2048, 1, 2); let V = new Float32Array(1), n0 = 1, k = 0, vol = 0, go = false; const lat = m.preparar(ctx.sampleRate);
+    s.onaudioprocess = e => { const n = 2048, L = e.outputBuffer.getChannelData(0), R = e.outputBuffer.getChannelData(1); if (!go && vol < 1e-4) { L.fill(0); R.fill(0); return; } const x = new Float32Array(m.memory.buffer, m.entrada(), n); for (let i = 0; i < n; i++) { x[i] = V[k] || 0; if (++k >= n0) k = 0; } m.procesar(n); L.set(new Float32Array(m.memory.buffer, m.salida(0), n)); R.set(new Float32Array(m.memory.buffer, m.salida(1), n)); for (let i = 0; i < n; i++) { vol += ((go ? 1 : 0) - vol) * .001; L[i] *= vol; R[i] *= vol; } niv = new Float32Array(m.memory.buffer, m.niveles(), 60).slice(); pos = ((k - lat + n0) % n0) / n0; clave(m.tonalidad()); };
+    nodo = s; nodo.port = { postMessage(d) { if (d.p) d.p.forEach((v, i) => m.control(i, v)); if (d.voz) { V = d.voz; n0 = V.length + Math.round(ctx.sampleRate * .6); k = 0; m.preparar(ctx.sampleRate); } if ('solo' in d) m.solo(d.solo ? 1 : 0); if ('on' in d) { if (d.on && !go && vol < .001) { k = 0; m.preparar(ctx.sampleRate); } go = d.on; } } };
+  }
+  nodo.connect(ctx.destination);
+}
+function clave(t) { ton = t; const b = $('auto'), txt = t < 0 ? 'Detectar de la voz' : `Usar ${TON[t % 12]} ${t < 12 ? 'mayor' : 'menor'}, detectada en la voz`; if (b.textContent !== txt) b.textContent = txt; b.disabled = t < 0; }
+function usar(x, esDemo) {
+  if (!esDemo) { let m = 0; for (const v of x) m = Math.max(m, Math.abs(v)); for (let i = 0; i < x.length; i++) x[i] *= .5 / m; }
+  voz = x; demo = !!esDemo; $('demo').hidden = demo; send({ voz: x.slice() }); clave(-1); say(demo ? 'Suena una voz sintética de muestra. Con tu voz cambia mucho.' : 'Tu voz está lista.');
+}
+function sync() {
+  C.forEach(([id], i) => { const e = $(id); e.value = st.p[i]; if (!OPC[id]) { const t = fmt(i, st.p[i]); e.setAttribute('aria-valuetext', t); e.previousElementSibling.textContent = t; } });
+  const esc = DATOS.notas[st.p[ix.notas]][1]; for (const i of ['tonica', 'escala', 'auto']) $(i).parentElement.hidden = !esc; for (const b of $('pre').querySelectorAll('button')) b.setAttribute('aria-pressed', b.dataset.n === st.pre && !!st.pre);
+  $('del').hidden = !st.mine.some(m => m.n === st.pre); send({ p: st.p }); if (M) st.p.forEach((v, i) => M.control(i, v)); keep(); pinta();
+}
+function presets() {
+  const g = Map.groupBy ? Map.groupBy(all(), p => p[0]) : all().reduce((m, p) => m.set(p[0], [...(m.get(p[0]) || []), p]), new Map());
+  $('pre').replaceChildren(...[...g].map(([t, l]) => { const s = document.createElement('section'); s.style.padding = 0; const h = document.createElement('h2'), d = document.createElement('div'); h.textContent = t; d.append(...l.map(p => { const b = document.createElement('button'); b.textContent = b.dataset.n = p[1]; return b; })); s.append(h, d); return s; }));
+}
+$('ctl').innerHTML = Object.entries(G).map(([t, ids]) => `<div><h2>${t}</h2>${ids.map(id => { const c = C[ix[id]]; return OPC[id] ? `<label>${c[1]}<select id="${id}">${OPC[id].map((o, k) => `<option value="${k}">${o}</option>`).join('')}</select></label>` : `<label>${c[1]}<span></span><input type="range" id="${id}" min="${c[3]}" max="${c[4]}" step="${c[5]}"></label>`; }).join('')}${t === 'Las notas' ? '<div><button id="auto" disabled>Detectar de la voz</button></div>' : ''}</div>`).join('');
+$('auto').style.cssText = 'white-space:normal;padding:8px 16px;margin-top:4px';
+$('ctl').addEventListener('input', e => { const i = ix[e.target.id]; if (i === undefined) return; st.p[i] = +e.target.value; if (!['tonica', 'escala', 'salida'].includes(e.target.id)) st.pre = ''; sync(); });
+$('auto').onclick = () => { if (ton < 0) return; st.p[ix.tonica] = ton % 12; st.p[ix.escala] = ton < 12 ? 0 : 1; sync(); };
+$('pre').onclick = e => { const p = all().find(q => q[1] === e.target.dataset.n); if (!p) return; DATOS.dePreset.forEach((c, k) => st.p[c] = p[2][k]); st.pre = p[1]; sync(); };
+$('mine').onsubmit = e => { e.preventDefault(); const n = $('name').value.trim(); if (!n) { $('name').focus(); return; } if (DATOS.presets.some(p => p[1] === n)) { say('Ese nombre ya es de un preset de fábrica. Elegí otro.'); return; } st.mine = [...st.mine.filter(m => m.n !== n), { n, v: DATOS.dePreset.map(c => st.p[c]) }]; st.pre = n; $('name').value = ''; presets(); sync(); };
+$('del').onclick = () => { st.mine = st.mine.filter(m => m.n !== st.pre); st.pre = ''; presets(); sync(); };
+const toca = v => { on = v; if (v) ctx.resume(); send({ on: v }); $('play').textContent = v ? 'Parar' : 'Escuchar'; };
+$('play').onclick = () => toca(!on);
+$('ab').onclick = () => { solo = !solo; send({ solo }); $('ab').setAttribute('aria-pressed', solo); pinta(); };
+$('demo').onclick = () => usar(vozDemo(ctx.sampleRate), true);
+async function tomar(ab) {
+  try {
+    const b = await ctx.decodeAudioData(ab), n = Math.min(b.length, 90 * b.sampleRate), x = new Float32Array(n); for (let c = 0; c < b.numberOfChannels; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) x[i] += d[i] / b.numberOfChannels; }
+    let m = 0; for (const v of x) m = Math.max(m, Math.abs(v)); if (m < .002) { say('No se escucha nada en ese audio.'); return; } usar(x); if (b.duration > 90) say('Usé los primeros 90 segundos.');
+  } catch { say('No se pudo leer ese audio. Probá con WAV o MP3.'); }
+}
+$('file').onchange = async e => { const f = e.target.files[0]; if (f) await tomar(await f.arrayBuffer()); e.target.value = ''; };
+// Sin los filtros de llamada, que se comen los graves y las eses.
+$('rec').onclick = async () => {
+  if (rec) { rec(); return; } toca(false); let s; try { s = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); } catch (e) { say(e && e.name === 'NotFoundError' ? 'No encontré un micrófono.' : 'El micrófono no está disponible acá. Si recién lo permitiste, probá de nuevo; si no, cargá un audio.'); return; }
+  const partes = [], r = new MediaRecorder(s), t0 = performance.now(), b = $('rec'), reloj = setInterval(() => { const t = (performance.now() - t0) / 1000; b.textContent = `Terminar (${Math.floor(t)} s)`; if (t > 90 && rec) rec(); }, 200);
+  rec = () => { rec = null; clearInterval(reloj); if (r.state !== 'inactive') r.stop(); }; r.ondataavailable = e => partes.push(e.data);
+  r.onstop = async () => { clearInterval(reloj); rec = null; s.getTracks().forEach(t => t.stop()); b.classList.remove('rec'); b.textContent = 'Grabar voz'; await tomar(await new Blob(partes, { type: r.mimeType }).arrayBuffer()); };
+  b.classList.add('rec'); b.textContent = 'Terminar (0 s)'; say('Grabando…'); r.start();
+};
+async function render() {
+  const m = await inst(), sr = ctx.sampleRate; st.p.forEach((v, i) => m.control(i, v)); const lat = m.preparar(sr), N = voz.length + Math.round(sr * (st.p[ix.lugar] * (st.p[ix.reverb] > 0 ? 1 : 0) + .5)), L = new Float32Array(N), R = new Float32Array(N);
+  for (let a = 0, k = 0; a < N + lat; a += 2048) {
+    const x = new Float32Array(m.memory.buffer, m.entrada(), 2048); x.fill(0); x.set(voz.subarray(a, a + 2048)); m.procesar(2048);
+    for (const [o, c] of [[L, 0], [R, 1]]) { const y = new Float32Array(m.memory.buffer, m.salida(c), 2048), d = a - lat; if (d >= 0) o.set(y.subarray(0, Math.max(0, Math.min(2048, N - d))), Math.min(d, N)); else if (d > -2048) o.set(y.subarray(-d), 0); }
+    if (++k % 60 === 0) { say(`Armando el WAV: ${Math.round(a / N * 100)} %`); await new Promise(q => setTimeout(q)); }
+  }
+  return [L, R, sr];
+}
+$('save').onclick = async () => { $('save').disabled = true; try { const [L, R, sr] = await render(); say('Listo. El WAV va dentro de un .zip.'); await dl.save({ filename: 'gentio.zip', data: zip1('gentio.wav', wav24(L, R, sr)) }); } catch { say('No se guardó el archivo.'); } $('save').disabled = false; };
+
+let ink = '#000'; const color = () => { ink = getComputedStyle(document.body).color; };
+function pinta() {
+  if (!M) return; const c = $('gente'), w = c.clientWidth, h = c.clientHeight, r = Math.min(devicePixelRatio || 1, 3); if (c.width !== Math.round(w * r) || c.height !== Math.round(h * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); }
+  const x = c.getContext('2d'); x.setTransform(r, 0, 0, r, 0, 0); x.clearRect(0, 0, w, h); const n = st.p[0], S = Math.min(w / 700 + .35, h / 260), r0 = Math.max(6, 44 * S * (12 / Math.max(8, n)) ** .42) * 2 ** (-st.p[ix.garganta] / 14), g = [];
+  for (let i = 0; i < n; i++) { const d = M.rasgo(i, 1); g.push({ i, d, r: r0 * 2 ** (-M.rasgo(i, 2) / 9) * (1 - .45 * d), x: w / 2 + M.rasgo(i, 0) * (w / 2 - r0 - 8), y: h - r0 * 1.5 - Math.min(1, d + ((i * 7) % 5) * .07) * (h - r0 * 3) }); }
+  g.sort((a, b) => a.y - b.y);
+  for (const k of g) { const lv = on && !solo ? Math.min(1, niv[k.i] * 2.2) : 0, y = k.y - (calm.matches ? 0 : lv * k.r * .35); x.globalAlpha = solo ? .2 : 1 - .55 * k.d; x.fillStyle = ink; x.beginPath(); x.arc(k.x, y, k.r, 0, 7); x.fill(); x.globalAlpha = solo ? .2 : 1; x.fillStyle = '#ff7a3d'; x.beginPath(); x.ellipse(k.x, y + k.r * .25, k.r * .42, k.r * (.07 + .42 * lv), 0, 0, 7); x.fill(); }
+  x.globalAlpha = 1; if (on) { x.fillStyle = ink; x.fillRect(0, h - 3, w * pos, 3); }
+}
+async function start(d) {
+  let s = d && d.st; if (!s) try { s = JSON.parse(localStorage.getItem('gentio-1')); } catch {}
+  if (s && Array.isArray(s.p) && s.p.length === C.length && s.p.every(Number.isFinite)) { st.p = s.p.map((v, i) => Math.min(C[i][4], Math.max(C[i][3], v))); st.pre = String(s.pre || ''); if (Array.isArray(s.mine)) st.mine = s.mine.filter(m => m && typeof m.n === 'string' && Array.isArray(m.v) && m.v.length === 15); }
+  else DATOS.dePreset.forEach((c, k) => st.p[c] = DATOS.presets[0][2][k]);
+  presets(); color(); sync();
+  try { M = await inst(); ctx = new (window.AudioContext || window.webkitAudioContext)(); await conectar(); listo = true; sync(); usar(vozDemo(ctx.sampleRate), true); $('play').disabled = false; } catch (e) { say('Este navegador no pudo abrir el motor de audio. Probá con Chrome, Edge o Safari actualizados.'); console.error(e); }
+  const re = () => { color(); pinta(); }, ro = new ResizeObserver(re), mo = new MutationObserver(re); ro.observe($('gente')); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); matchMedia('(prefers-color-scheme: dark)').addEventListener('change', re);
+  let vivo = false; const loop = () => { if (on || vivo) pinta(); vivo = on; requestAnimationFrame(loop); }; loop();
+}
+const hot = window.claude?.hot; hot?.snapshot?.(() => ({ st })); hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
+window.claude?.use?.('downloads').then(d => { if (d) { dl = d; $('save').hidden = false; } }).catch(() => {});
+window.__gentio = { render, estado: () => ({ on, pos, ton, nodo: nodo?.constructor.name, niv: Array.from(niv).slice(0, 4) }) };
+}
+</script></body></html>
