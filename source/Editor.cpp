@@ -1,4 +1,5 @@
 #include "Editor.h"
+#include "PanelLicencia.h"
 
 #include <BinaryData.h>
 
@@ -206,7 +207,7 @@ Editor::Editor (Procesador& q) : AudioProcessorEditor (q), p (q)
     for (int i = 0; i < numPresets; ++i) if (i == 0 || juce::String (u8 (presets[i].grupo)) != u8 (presets[i - 1].grupo)) poneGrupo (u8 (presets[i].grupo));
     poneGrupo ("Tuyos");
     for (auto* b : { &antes, &despues, &guardar, &licencia }) { fondo.addAndMakeVisible (*b); b->setColour (juce::TextButton::buttonColourId, Pinta::rosa); b->setColour (juce::TextButton::buttonOnColourId, Pinta::tinta); }
-    antes.setBounds (ancho - 32 - 178, yPresets + 8, 34, 32); despues.setBounds (ancho - 32 - 140, yPresets + 8, 34, 32); guardar.setBounds (ancho - 32 - 98, yPresets + 8, 98, 32); licencia.setBounds (ancho - 40 - 190, yPie + 3, 190, 24); licencia.setVisible (false);
+    antes.setBounds (ancho - 32 - 178, yPresets + 8, 34, 32); despues.setBounds (ancho - 32 - 140, yPresets + 8, 34, 32); guardar.setBounds (ancho - 32 - 98, yPresets + 8, 98, 32); licencia.setBounds (ancho - 40 - 190, yPie + 3, 190, 24); licencia.setComponentID (u8 ("Activa Gentío en este equipo.")); licencia.onClick = [this] { abrirHoja (std::make_unique<PanelLicencia> ([this] { cerrarHoja(); })); }; estadoLicencia->recargar(); refrescarLicencia();
     antes.setTitle ("Preset anterior"); antes.setComponentID ("Preset anterior."); despues.setTitle ("Preset siguiente"); despues.setComponentID ("Preset siguiente."); guardar.setComponentID ("Guarda estos controles como un preset tuyo.");
     antes.onClick = [this] { saltar (-1); }; despues.onClick = [this] { saltar (1); }; guardar.onClick = [this] { pedirNombre(); };
     fondo.addChildComponent (velo); velo.setBounds (0, 0, ancho, alto); fondo.addMouseListener (this, true); pista = u8 (ayudaGeneral); vistoPreset = "\n"; refrescar();
@@ -325,8 +326,15 @@ void Editor::refrescar()
     const int t = p.tonalidad; vistaTonalidad = t; detectada.setEnabled (esc && t >= 0); detectada.setButtonText (t < 0 ? juce::String (u8 ("Cantá para detectarla")) : "Usar " + juce::String (Teclado::nombre (t % 12)) + (t < 12 ? " mayor" : " menor"));
 }
 
+void Editor::refrescarLicencia()
+{
+    licencia.setVisible (estadoLicencia->exigida());
+    licencia.setButtonText (estadoLicencia->activada() ? juce::String ("Licencia") : p.enPausa ? u8 ("Pausa de la demo: activar") : juce::String ("Demo: activar")); // setButtonText no redibuja si no cambia
+}
+
 void Editor::timerCallback()
 {
+    refrescarLicencia();
     bool cambio = actual() != vistoPreset || vistaTonalidad != p.tonalidad; for (int i = 0; i < kTotal; ++i) if (const float v = p.valor (i); v != vistos[i]) { vistos[i] = v; cambio = true; }
     if (cambio) refrescar(); if (escenario.avanzar() || cambio) escenario.repaint(); if (medidor.avanzar()) medidor.repaint();
 }

@@ -2,6 +2,7 @@
 
 #include <juce_audio_utils/juce_audio_utils.h>
 
+#include "Licencia.h"
 #include "Motor.h"
 
 inline juce::String u8 (const char* s) { return juce::String (juce::CharPointer_UTF8 (s)); }
@@ -46,6 +47,9 @@ public:
     std::atomic<float> niveles[gentio::maxClones] {};
     std::atomic<int> tonalidad { -1 };
     std::atomic<float> salida[2] {};        // pico del último bloque, para el medidor
+    std::atomic<bool> enPausa { false }; // la demo calló el coro
+    static constexpr int demoSuena = 45, demoCalla = 5; // segundos
+    void licenciaDePrueba (bool completa) { forzada = completa ? 1 : 0; } // solo para tests/
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout parametros();
@@ -54,5 +58,8 @@ private:
     std::vector<float> mono;
     std::atomic<bool> pideReinicio { false };
     int cuenta = 0;
+    juce::SharedResourcePointer<Licencia> licencia;
+    std::atomic<int> forzada { -1 };
+    juce::int64 tocadas = 0; // muestras procesadas en demo
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Procesador)
 };

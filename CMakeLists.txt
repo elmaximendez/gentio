@@ -39,14 +39,14 @@ juce_add_binary_data(GentioRecursos SOURCES
 function(gentio_configurar destino)
     target_compile_definitions(${destino} PUBLIC
         JUCE_WEB_BROWSER=0
-        JUCE_USE_CURL=0
+        JUCE_LOAD_CURL_SYMBOLS_LAZILY=1
         JUCE_VST3_CAN_REPLACE_VST2=0)
     target_include_directories(${destino} PRIVATE source)
     if(MSVC)
         target_compile_options(${destino} PRIVATE /utf-8)
     endif()
     target_link_libraries(${destino}
-        PRIVATE GentioRecursos juce::juce_audio_utils
+        PRIVATE GentioRecursos juce::juce_audio_utils juce::juce_cryptography
         PUBLIC juce::juce_recommended_config_flags)
 endfunction()
 
@@ -58,19 +58,21 @@ juce_add_plugin(Gentio
     PLUGIN_MANUFACTURER_CODE Phon
     PLUGIN_CODE Gent
     FORMATS ${GENTIO_FORMATS}
+    NEEDS_CURL TRUE # solo para Linux: Mac y Windows usan la red del sistema
     IS_SYNTH FALSE
     NEEDS_MIDI_INPUT FALSE
     NEEDS_MIDI_OUTPUT FALSE
     VST3_CATEGORIES Fx "Pitch Shift" Spatial
     AU_MAIN_TYPE kAudioUnitType_Effect
     COPY_PLUGIN_AFTER_BUILD FALSE)
-target_sources(Gentio PRIVATE source/Procesador.cpp source/Editor.cpp)
+set(GENTIO_FUENTES source/Procesador.cpp source/Editor.cpp source/Licencia.cpp source/PanelLicencia.cpp)
+target_sources(Gentio PRIVATE ${GENTIO_FUENTES})
 gentio_configurar(Gentio)
 
 if(GENTIO_TESTS)
     add_executable(Pruebas tests/Pruebas.cpp)
-    juce_add_console_app(GentioBanco PRODUCT_NAME "GentioBanco")
-    target_sources(GentioBanco PRIVATE tests/Banco.cpp source/Procesador.cpp source/Editor.cpp)
+    juce_add_console_app(GentioBanco PRODUCT_NAME "GentioBanco" NEEDS_CURL TRUE)
+    target_sources(GentioBanco PRIVATE tests/Banco.cpp tests/Licencias.cpp ${GENTIO_FUENTES})
     gentio_configurar(GentioBanco)
     target_compile_definitions(GentioBanco PRIVATE JucePlugin_Name="Gentio" JUCE_MODAL_LOOPS_PERMITTED=1)
 endif()

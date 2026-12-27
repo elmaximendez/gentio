@@ -110,6 +110,7 @@ private:
     void pedirNombre();
     void saltar (int pasos);
     void refrescar();
+    void refrescarLicencia();
     juce::String actual() const { return p.estado.state.getProperty ("preset").toString(); }
     static juce::String texto (int control, float v);
 
@@ -120,5 +121,6 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> unirS[gentio::kTotal]; std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> unirNotas;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> unirOriginal;
     float vistos[gentio::kTotal] {}; juce::String pista, vistoPreset; bool vistoTocado = false; int vistaTonalidad = -2;
+    juce::SharedResourcePointer<Licencia> estadoLicencia;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Editor)
 };

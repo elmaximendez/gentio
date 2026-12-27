@@ -51,8 +51,10 @@ void Procesador::processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer&)
     juce::ScopedNoDenormals sinDenormales;
     if (pideReinicio.exchange (false)) motor->reiniciar();
     for (int i = 0; i < kTotal; ++i) motor->p[i] = crudo[i]->load();
-    motor->solo = original->getValue() > 0.5f;
     const int entradas = getMainBusNumInputChannels(), n = b.getNumSamples();
+    const bool completo = forzada < 0 ? licencia->completo() : forzada == 1;
+    if (! completo) { const double s = std::fmod ((double) tocadas / getSampleRate(), demoSuena + demoCalla); enPausa = s >= demoSuena; tocadas += n; } else enPausa = false;
+    motor->solo = original->getValue() > 0.5f || enPausa;
     for (int a = 0; a < n;)
     {
         const int m = juce::jmin (n - a, (int) mono.size());
