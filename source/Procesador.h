@@ -45,6 +45,7 @@ public:
     juce::RangedAudioParameter* original = nullptr;
     std::atomic<float> niveles[gentio::maxClones] {};
     std::atomic<int> tonalidad { -1 };
+    std::atomic<float> salida[2] {};        // pico del último bloque, para el medidor
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout parametros();

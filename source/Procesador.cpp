@@ -60,6 +60,7 @@ void Procesador::processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer&)
         if (entradas > 1) { juce::FloatVectorOperations::add (mono.data(), b.getReadPointer (1, a), m); juce::FloatVectorOperations::multiply (mono.data(), 0.5f, m); }
         motor->procesar (mono.data(), b.getWritePointer (0, a), b.getWritePointer (1, a), m); a += m;
     }
+    for (int c = 0; c < 2; ++c) salida[c].store (b.getMagnitude (c, 0, n), std::memory_order_relaxed);
     for (int i = 0; i < maxClones; ++i) niveles[i].store (motor->nivel[i], std::memory_order_relaxed);
     if (++cuenta % 40 == 0) tonalidad = motor->tonalidad();
 }
